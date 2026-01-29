@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>テニス分析Pro</title>
+    <style>
+        /* スマホ向け基本設定 */
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background-color: #f0f2f5; margin: 0; padding: 10px; touch-action: manipulation; }
+        .container { max-width: 500px; margin: auto; background: white; padding: 15px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        
+        /* スコアボード */
+        .score-board { display: flex; justify-content: space-around; background: #1a2a3a; color: white; padding: 20px 10px; border-radius: 15px; margin-bottom: 15px; }
+        .score-num { font-size: 48px; font-weight: bold; font-family: 'Courier New', monospace; }
+        .game-count { text-align: center; color: #f39c12; font-weight: bold; font-size: 20px; margin-bottom: 10px; }
+
+        /* ボタンレイアウト */
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        h3 { grid-column: 1 / -1; margin: 15px 0 5px; font-size: 16px; color: #555; border-left: 6px solid #28a745; padding-left: 10px; }
+        .miss-title { border-left-color: #dc3545; }
+        
+        /* スマホで押しやすいボタン */
+        button { height: 60px; font-size: 15px; font-weight: bold; cursor: pointer; border-radius: 12px; border: none; color: white; transition: transform 0.1s; -webkit-tap-highlight-color: transparent; }
+        button:active { transform: scale(0.95); opacity: 0.9; }
+        .btn-score { background: linear-gradient(135deg, #28a745, #218838); box-shadow: 0 4px #155d27; }
+        .btn-miss { background: linear-gradient(135deg, #dc3545, #c82333); box-shadow: 0 4px #8a1924; }
+        .btn-undo { grid-column: 1 / -1; background: #6c757d; height: 50px; margin-top: 10px; box-shadow: 0 4px #495057; }
+
+        /* 結果表示画面 */
+        .game-set { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fff; z-index: 2000; overflow-y: scroll; padding: 25px; box-sizing: border-box; }
+        .result-card { border: 2px solid #eee; border-radius: 15px; padding: 15px; margin-bottom: 20px; background: #fafafa; }
+        .result-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #eee; font-size: 18px; }
+        .result-label { color: #555; }
+        .result-val { font-weight: bold; color: #000; }
+        .win-banner { font-size: 32px; font-weight: bold; text-align: center; color: #2c3e50; margin-bottom: 30px; }
+    </style>
+</head>
+<body>
+
+<div class="container" id="mainApp">
+    <div id="setupScreen">
+        <h2 style="text-align:center;">ソフトテニス分析</h2>
+        <input type="text" id="myName" placeholder="自ペア名" style="width:100%; height:50px; font-size:18px; margin-bottom:15px; border-radius:10px; border:1px solid #ccc; padding:0 10px; box-sizing:border-box;">
+        <input type="text" id="vsName" placeholder="対戦相手名" style="width:100%; height:50px; font-size:18px; margin-bottom:25px; border-radius:10px; border:1px solid #ccc; padding:0 10px; box-sizing:border-box;">
+        <button onclick="startMatch()" style="background:#007bff; width:100%; height:70px; font-size:22px;">試合開始</button>
+    </div>
+
+    <div id="appScreen" style="display:none;">
+        <div class="game-count" id="matchStatus">0 - 0</div>
+        <div id="msg" style="text-align:center; height:20px; color:red; font-size:14px; margin-bottom:5px;"></div>
+        <div class="score-board">
+            <div style="text-align:center;"><div id="dispMyName" style="font-size:12px; opacity:0.8;"></div><div id="myP" class="score-num">0</div></div>
+            <div style="font-size:20px; align-self:center; opacity:0.5;">VS</div>
+            <div style="text-align:center;"><div id="dispVsName" style="font-size:12px; opacity:0.8;"></div><div id="vsP" class="score-num">0</div></div>
+        </div>
+
+        <div class="btn-grid">
+            <h3>得点パターン</h3>
+            <button class="btn-score" onclick="add('s_ace')">サービスエース</button>
+            <button class="btn-score" onclick="add('r_ace')">リターンエース</button>
+            <button class="btn-score" onclick="add('volley')">ボレー</button>
+            <button class="btn-score" onclick="add('smash')">スマッシュ</button>
+            <button class="btn-score" onclick="add('o_net')">相手のネット</button>
+            <button class="btn-score" onclick="add('o_out')">相手のアウト</button>
+            <button class="btn-score" onclick="add('o_df')">相手のWフォルト</button>
+            <button class="btn-score" onclick="add('o_other')" style="background:#20c997">それ以外の得点</button>
+
+            <h3 class="miss-title">失点パターン</h3>
+            <button class="btn-miss" onclick="add('net')">ネット</button>
+            <button class="btn-miss" onclick="add('out')">アウト</button>
+            <button class="btn-miss" onclick="add('tip')">チップ</button>
+            <button class="btn-miss" onclick="add('two_b')">ツーバウンド</button>
+            <button class="btn-miss" onclick="add('df')">ダブルフォルト</button>
+            <button class="btn-miss" onclick="add('b_volley')">被ボレー</button>
+            <button class="btn-miss" onclick="add('b_smash')">被スマッシュ</button>
+            <button class="btn-miss" onclick="add('other_m')" style="background:#6f42c1">それ以外の失点</button>
+            
+            <button class="btn-undo" onclick="undo()">1つ戻る (Undo)</button>
+        </div>
+    </div>
+</div>
+
+<div id="gameSetScreen" class="game-set">
+    <div class="win-banner" id="winMessage"></div>
+    <div class="result-card"><h3>得点の内訳</h3><div id="scoreStats"></div></div>
+    <div class="result-card"><h3>失点の内訳</h3><div id="missStats"></div></div>
+    <button onclick="location.reload()" style="background:#007bff; width:100%; height:60px; color:white; font-size:18px; border-radius:15px; border:none;">新しい試合へ</button>
+    <div style="height:50px;"></div>
+</div>
+
+<script>
+    let myG = 0, vsG = 0, myP = 0, vsP = 0, isFinal = false;
+    let history = [];
+    const scoreKeys = ['s_ace','r_ace','volley','smash','o_net','o_out','o_df','o_other'];
+    const missKeys = ['net','out','tip','two_b','df','b_volley','b_smash','other_m'];
+    const labels = {
+        s_ace:'サービスエース', r_ace:'リターンエース', volley:'ボレー', smash:'スマッシュ', o_net:'相手のネット', o_out:'相手のアウト', o_df:'相手のWフォルト', o_other:'それ以外の得点',
+        net:'ネット', out:'アウト', tip:'チップ', two_b:'ツーバウンド', df:'ダブルフォルト', b_volley:'被ボレー', b_smash:'被スマッシュ', other_m:'それ以外の失点'
+    };
+    let stats = {};
+    Object.keys(labels).forEach(k => stats[k] = 0);
+
+    function startMatch() {
+        document.getElementById('dispMyName').innerText = document.getElementById('myName').value || "自分";
+        document.getElementById('dispVsName').innerText = document.getElementById('vsName').value || "相手";
+        document.getElementById('setupScreen').style.display = 'none';
+        document.getElementById('appScreen').style.display = 'block';
+        updateDisplay();
+    }
+
+    function add(key) {
+        history.push({stats: {...stats}, myP, vsP, myG, vsG, isFinal});
+        stats[key]++;
+        if(scoreKeys.includes(key)) myP++; else vsP++;
+        
+        let winP = isFinal ? 7 : 4;
+        if((myP >= winP || vsP >= winP) && Math.abs(myP - vsP) >= 2) {
+            if(myP > vsP) myG++; else vsG++;
+            myP = 0; vsP = 0;
+            if(myG === 3 && vsG === 3) isFinal = true; else isFinal = false;
+            if(myG === 4 || vsG === 4) return showFinal();
+        }
+        updateDisplay();
+    }
+
+    function undo() {
+        if(history.length > 0) {
+            let p = history.pop();
+            stats = p.stats; myP = p.myP; vsP = p.vsP; myG = p.myG; vsG = p.vsG; isFinal = p.isFinal;
+            updateDisplay();
+        }
+    }
+
+    function updateDisplay() {
+        document.getElementById('myP').innerText = myP;
+        document.getElementById('vsP').innerText = vsP;
+        document.getElementById('matchStatus').innerText = `ゲームカウント ${myG} - ${vsG}`;
+        document.getElementById('msg').innerText = isFinal ? "【ファイナルゲーム：7点先取】" : "";
+    }
+
+    function showFinal() {
+        document.getElementById('mainApp').style.display = 'none';
+        document.getElementById('gameSetScreen').style.display = 'block';
+        document.getElementById('winMessage').innerText = `${myG > vsG ? '自ペア' : '相手ペア'} 勝利！\n${myG} - ${vsG}`;
+
+        const createList = (keys) => {
+            const total = keys.reduce((a, k) => a + stats[k], 0);
+            return keys.map(k => {
+                const pct = total > 0 ? ((stats[k] / total) * 100).toFixed(1) : 0;
+                return `<div class="result-row"><span class="result-label">${labels[k]}</span><span class="result-val">${stats[k]}回 (${pct}%)</span></div>`;
+            }).join('');
+        };
+
+        document.getElementById('scoreStats').innerHTML = createList(scoreKeys);
+        document.getElementById('missStats').innerHTML = createList(missKeys);
+    }
+</script>
+</body>
+</html>
